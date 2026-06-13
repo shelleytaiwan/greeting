@@ -1,0 +1,513 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>練習怎麼叫人</title>
+<style>
+  * { box-sizing: border-box; }
+  body {
+    font-family: "Microsoft JhengHei","PingFang TC","Heiti TC",sans-serif;
+    background: linear-gradient(135deg,#fdf6ec,#e8f0fe);
+    margin: 0; padding: 20px 4vw; color:#333; font-size:18px;
+  }
+  h1 { text-align:center; color:#b5482a; margin-bottom:5px; font-size:42px;}
+  .subtitle{ text-align:center; color:#888; margin-bottom:15px; font-size:20px;}
+  .region-bar{ display:flex; justify-content:center; gap:10px; margin-bottom:15px;}
+  .region-bar button{
+    padding:12px 28px; border:2px solid #b5482a; background:#fff; color:#b5482a;
+    border-radius:24px; cursor:pointer; font-size:20px; font-weight:bold;
+  }
+  .region-bar button.active{ background:#b5482a; color:#fff;}
+  .tabs{ display:flex; flex-wrap:wrap; justify-content:center; gap:10px; margin-bottom:20px;}
+  .tabs button{
+    padding:14px 24px; border:none; border-radius:10px; cursor:pointer;
+    background:#fff; color:#444; font-size:20px; box-shadow:0 2px 4px rgba(0,0,0,0.1);
+  }
+  .tabs button.active{ background:#4a7c59; color:#fff;}
+  .panel{ display:none; max-width:1400px; margin:0 auto; width:96vw; }
+  .panel.active{ display:block; }
+
+  /* Flashcards */
+  .card-area{ display:flex; flex-direction:column; align-items:center; gap:20px;}
+  .flashcard{
+    width:90vw; max-width:700px; height:280px; background:#fff; border-radius:20px;
+    display:flex; align-items:center; justify-content:center; text-align:center;
+    font-size:42px; font-weight:bold; cursor:pointer; box-shadow:0 4px 10px rgba(0,0,0,0.15);
+    padding:20px; transition: transform 0.4s;
+  }
+  .flashcard.flip{ background:#fff7e6; color:#b5482a;}
+  .card-nav{ display:flex; gap:20px; }
+  .card-nav button{ padding:14px 28px; border:none; border-radius:8px; background:#4a7c59; color:#fff; cursor:pointer; font-size:20px;}
+  .progress{ color:#888; font-size:20px;}
+
+  /* Quiz */
+  .quiz-q{ background:#fff; padding:24px; border-radius:14px; box-shadow:0 4px 10px rgba(0,0,0,0.1); margin-bottom:18px;}
+  .quiz-q .qtitle{ font-size:24px; font-weight:bold; margin-bottom:14px;}
+  .options{ display:flex; flex-direction:column; gap:10px;}
+  .options button{
+    padding:14px; border:2px solid #ddd; border-radius:8px; background:#fafafa;
+    cursor:pointer; font-size:20px; text-align:left;
+  }
+  .options button.correct{ background:#d4edda; border-color:#4a7c59;}
+  .options button.wrong{ background:#f8d7da; border-color:#c0392b;}
+  .feedback{ margin-top:10px; font-weight:bold; font-size:19px;}
+  .feedback.ok{ color:#4a7c59;}
+  .feedback.no{ color:#c0392b;}
+
+  /* Matching */
+  .match-area{ display:flex; gap:30px; justify-content:center; flex-wrap:wrap;}
+  .match-col{ display:flex; flex-direction:column; gap:14px; width:220px;}
+  .match-item{
+    padding:20px 14px; background:#fff; border-radius:10px; text-align:center;
+    cursor:pointer; box-shadow:0 2px 6px rgba(0,0,0,0.1); font-size:22px; border:2px solid transparent;
+  }
+  .match-item.selected{ border-color:#4a7c59; background:#eaf7ee;}
+  .match-item.matched{ background:#d4edda; border-color:#4a7c59; cursor:default; opacity:0.6;}
+  .match-item.wrong{ border-color:#c0392b; background:#f8d7da;}
+  .reset-btn{ display:block; margin:15px auto 0; padding:14px 28px; border:none; border-radius:8px; background:#4a7c59; color:#fff; cursor:pointer; font-size:20px;}
+  .score-box{ text-align:center; font-size:22px; margin-top:10px; color:#555;}
+</style>
+</head>
+<body>
+
+<h1>練習怎麼叫人</h1>
+<div class="subtitle">怎麼叫人？ → 什麼人？</div>
+
+<div class="region-bar">
+  <button id="btnTW" class="active" onclick="setRegion('TW')">台灣用法</button>
+  <button id="btnCN" onclick="setRegion('CN')">中國用法（簡體）</button>
+</div>
+
+<div class="tabs">
+  <button class="active" onclick="showTab('flash')">家族稱呼</button>
+  <button onclick="showTab('tf')">是非題</button>
+  <button onclick="showTab('mc')">選擇題</button>
+  <button onclick="showTab('match')">對對碰</button>
+</div>
+
+<!-- FLASHCARDS -->
+<div class="panel active" id="panel-flash">
+  <div class="card-area">
+    <div class="progress" id="flashProgress"></div>
+    <div class="flashcard" id="flashcard" onclick="flipCard()"></div>
+    <div class="card-nav">
+      <button onclick="prevCard()">⬅ 上一個</button>
+      <button onclick="flipCard()">翻牌</button>
+      <button onclick="nextCard()">下一個 ➡</button>
+    </div>
+  </div>
+</div>
+
+<!-- TRUE/FALSE -->
+<div class="panel" id="panel-tf">
+  <div id="tfArea"></div>
+</div>
+
+<!-- MULTIPLE CHOICE -->
+<div class="panel" id="panel-mc">
+  <div id="mcArea"></div>
+</div>
+
+<!-- MATCHING -->
+<div class="panel" id="panel-match">
+  <div class="match-area">
+    <div class="match-col" id="matchLeft"></div>
+    <div class="match-col" id="matchRight"></div>
+  </div>
+  <button class="reset-btn" onclick="initMatch()">重新開始</button>
+  <div class="score-box" id="matchStatus"></div>
+</div>
+
+<script>
+let region = 'TW'; // TW or CN
+
+function shuffle(arr){
+  const a = arr.slice();
+  for(let i=a.length-1;i>0;i--){
+    const j = Math.floor(Math.random()*(i+1));
+    [a[i],a[j]]=[a[j],a[i]];
+  }
+  return a;
+}
+
+// Manage a shuffled, non-repeating queue saved in localStorage so students
+// resume where they left off and don't keep repeating the same first items.
+function loadQueue(key, length){
+  let q = JSON.parse(localStorage.getItem(key+'_queue')||'null');
+  let pos = parseInt(localStorage.getItem(key+'_pos')||'0', 10);
+  if(!q || q.length!==length || pos>=length || isNaN(pos)){
+    q = shuffle([...Array(length).keys()]);
+    pos = 0;
+    localStorage.setItem(key+'_queue', JSON.stringify(q));
+    localStorage.setItem(key+'_pos','0');
+  }
+  return {q,pos};
+}
+function saveQueuePos(key,pos){
+  localStorage.setItem(key+'_pos', String(pos));
+}
+
+function setRegion(r){
+  region = r;
+  document.getElementById('btnTW').classList.toggle('active', r==='TW');
+  document.getElementById('btnCN').classList.toggle('active', r==='CN');
+  renderFlash();
+  renderTF();
+  renderMC();
+  initMatch();
+}
+
+/* ===================== FLASHCARDS ===================== */
+// front: 提示, back: {TW:'', CN:''}
+const flashData = [
+  {front:"爸爸的爸爸", frontCN:"爸爸的爸爸", TW:"爺爺", CN:"爷爷"},
+  {front:"爸爸的媽媽", frontCN:"爸爸的妈妈", TW:"奶奶", CN:"奶奶"},
+  {front:"媽媽的爸爸", frontCN:"妈妈的爸爸", TW:"外公", CN:"外公"},
+  {front:"媽媽的媽媽", frontCN:"妈妈的妈妈", TW:"外婆", CN:"外婆"},
+  {front:"爸爸的哥哥", frontCN:"爸爸的哥哥", TW:"伯伯", CN:"伯伯"},
+  {front:"爸爸的弟弟", frontCN:"爸爸的弟弟", TW:"叔叔", CN:"叔叔"},
+  {front:"爸爸的姊姊／妹妹", frontCN:"爸爸的姐姐／妹妹", TW:"姑姑", CN:"姑姑"},
+  {front:"媽媽的姊姊／妹妹", frontCN:"妈妈的姐姐／妹妹", TW:"阿姨", CN:"阿姨"},
+  {front:"媽媽的哥哥／弟弟", frontCN:"妈妈的哥哥／弟弟", TW:"舅舅", CN:"舅舅"},
+  {front:"比自己大的男生（兄弟）", frontCN:"比自己大的男生（兄弟）", TW:"哥哥", CN:"哥哥"},
+  {front:"比自己小的男生（兄弟）", frontCN:"比自己小的男生（兄弟）", TW:"弟弟", CN:"弟弟"},
+  {front:"比自己大的女生（姊妹）", frontCN:"比自己大的女生（姐妹）", TW:"姊姊", CN:"姐姐"},
+  {front:"比自己小的女生（姊妹）", frontCN:"比自己小的女生（姐妹）", TW:"妹妹", CN:"妹妹"},
+  {front:"爸爸／媽媽", frontCN:"爸爸／妈妈", TW:"父母", CN:"父母"},
+  {front:"哥哥／弟弟的太太", frontCN:"哥哥／弟弟的太太", TW:"嫂嫂／弟媳", CN:"嫂嫂／弟媳"},
+  {front:"姊姊／妹妹的先生", frontCN:"姐姐／妹妹的先生", TW:"姊夫／妹夫", CN:"姐夫／妹夫"},
+];
+let flashIndex = 0;
+let flashFlipped = false;
+
+function renderFlash(){
+  flashFlipped = false;
+  const card = document.getElementById('flashcard');
+  const item = flashData[flashIndex];
+  card.classList.remove('flip');
+  card.textContent = region==='TW' ? item.front : item.frontCN;
+  document.getElementById('flashProgress').textContent = (flashIndex+1) + " / " + flashData.length;
+}
+function flipCard(){
+  const card = document.getElementById('flashcard');
+  flashFlipped = !flashFlipped;
+  const item = flashData[flashIndex];
+  if(flashFlipped){
+    card.classList.add('flip');
+    card.textContent = item[region];
+  } else {
+    card.classList.remove('flip');
+    card.textContent = region==='TW' ? item.front : item.frontCN;
+  }
+}
+function nextCard(){
+  flashIndex = (flashIndex+1) % flashData.length;
+  renderFlash();
+}
+function prevCard(){
+  flashIndex = (flashIndex-1+flashData.length) % flashData.length;
+  renderFlash();
+}
+
+/* ===================== TRUE / FALSE ===================== */
+// some statements depend on region
+const tfDataTW = [
+  {q:"不認識的長輩，可以問他「你叫什麼名字？」", a:false, exp:"應該說「您怎麼稱呼？」比較禮貌。"},
+  {q:"對小朋友可以說「你叫什麼名字？」", a:true, exp:"對小孩子可以直接這樣問。"},
+  {q:"忘了對方名字，可以說「不好意思，我忘了怎麼稱呼你」", a:true, exp:"這是禮貌又自然的說法。"},
+  {q:"問學生「你叫什麼名字？」是合適的", a:true, exp:"對學生可以這樣問。"},
+  {q:"遇到老闆，可以叫他「老闆」或「姓＋董／總」", a:true, exp:"例如：王董、張總，都是常見叫法。"},
+  {q:"親戚的稱呼可以聽長輩介紹後再叫", a:true, exp:"不確定時可以先聽聽長輩怎麼介紹。"},
+  {q:"職稱可以加在姓的後面，例如「王校長」「陳主任」", a:true, exp:"姓＋職稱是常見且禮貌的叫法。"},
+  {q:"在台灣，搭計程車可以叫司機「大哥」", a:true, exp:"台灣常用「大哥」稱呼計程車司機。"},
+  {q:"鄰居的太太，先生姓黃，可以叫她「黃太太」", a:true, exp:"用先生的姓加「太太」是常見叫法。"},
+  {q:"對學生的媽媽，可以用「（學生的姓）媽媽」表示親切", a:true, exp:"例如：陳媽媽、林媽媽，是親切的叫法。"},
+];
+const tfDataCN = [
+  {q:"不認識的長輩，可以問他「你叫什麼名字？」", a:false, exp:"應該說「您怎麼稱呼？」比較禮貌。"},
+  {q:"對小朋友可以說「你叫什麼名字？」", a:true, exp:"對小孩子可以直接這樣問。"},
+  {q:"忘了對方名字，可以說「不好意思，我忘了怎麼稱呼你」", a:true, exp:"這是禮貌又自然的說法。"},
+  {q:"问学生「你叫什么名字？」是合适的", a:true, exp:"对学生可以这样问。"},
+  {q:"遇到老板，可以叫他「老板」或「姓＋董／总」", a:true, exp:"例如：王董、张总，都是常见叫法。"},
+  {q:"亲戚的称呼可以听长辈介绍后再叫", a:true, exp:"不确定时可以先听听长辈怎么介绍。"},
+  {q:"职称可以加在姓的后面，例如「王校长」「陈主任」", a:true, exp:"姓＋职称是常见且礼貌的叫法。"},
+  {q:"在中国，坐出租车可以叫司机「师傅」", a:true, exp:"中国常用「师傅」称呼出租车司机。"},
+  {q:"在中国，称呼年轻女生「小姐」是有礼貌的", a:false, exp:"在中国大陆，「小姐」有特殊意思，比较礼貌的说法是「美女」或「小姐姐」。"},
+  {q:"对学生的妈妈，可以用「（学生的姓）妈妈」表示亲切", a:true, exp:"例如：陈妈妈、林妈妈，是亲切的叫法。"},
+];
+
+let tfQueue = [];
+let tfPos = 0;
+
+function renderTF(){
+  const data = region==='TW' ? tfDataTW : tfDataCN;
+  const key = 'tf_'+region;
+  const state = loadQueue(key, data.length);
+  tfQueue = state.q;
+  tfPos = state.pos;
+  renderTFQuestion();
+}
+function renderTFQuestion(){
+  const data = region==='TW' ? tfDataTW : tfDataCN;
+  const area = document.getElementById('tfArea');
+  const idx = tfQueue[tfPos];
+  const item = data[idx];
+  const correctLabel = region==='TW' ? ['對','錯'] : ['对','错'];
+  const progLabel = region==='TW' ? '第' : '第';
+  const ofLabel = region==='TW' ? '題' : '题';
+  area.innerHTML = `
+    <div class="progress" style="text-align:center;margin-bottom:10px;">${progLabel} ${tfPos+1} / ${data.length} ${ofLabel}</div>
+    <div class="quiz-q">
+      <div class="qtitle">${item.q}</div>
+      <div class="options">
+        <button onclick="answerTF(true, this)">${correctLabel[0]}</button>
+        <button onclick="answerTF(false, this)">${correctLabel[1]}</button>
+      </div>
+      <div class="feedback" id="tfFeedback"></div>
+      <button id="tfNextBtn" class="reset-btn" style="display:none;" onclick="nextTF()">${region==='TW'?'下一題 ➡':'下一题 ➡'}</button>
+    </div>
+  `;
+}
+function answerTF(choice, btn){
+  const data = region==='TW' ? tfDataTW : tfDataCN;
+  const idx = tfQueue[tfPos];
+  const item = data[idx];
+  const opts = btn.parentElement.querySelectorAll('button');
+  opts.forEach(b=>b.disabled=true);
+  const fb = document.getElementById('tfFeedback');
+  if(choice === item.a){
+    btn.classList.add('correct');
+    fb.textContent = (region==='TW' ? '✅ 答對了！' : '✅ 答对了！') + ' ' + item.exp;
+    fb.className = 'feedback ok';
+  } else {
+    btn.classList.add('wrong');
+    opts.forEach(b=>{ if(b!==btn) b.classList.add('correct'); });
+    fb.textContent = (region==='TW' ? '❌ 答錯了。' : '❌ 答错了。') + ' ' + item.exp;
+    fb.className = 'feedback no';
+  }
+  document.getElementById('tfNextBtn').style.display = 'block';
+}
+function nextTF(){
+  tfPos++;
+  saveQueuePos('tf_'+region, tfPos);
+  const data = region==='TW' ? tfDataTW : tfDataCN;
+  if(tfPos >= data.length){
+    const state = loadQueue('tf_'+region, data.length); // will reshuffle since pos>=length
+    tfQueue = state.q;
+    tfPos = state.pos;
+  }
+  renderTFQuestion();
+}
+
+/* ===================== MULTIPLE CHOICE ===================== */
+const mcDataTW = [
+  {q:"台灣餐廳的女服務生，可以叫她什麼？", options:["小姐","阿姨","姊姊","以上都可以"], a:3, exp:"看年紀選擇「小姐」「阿姨」或「姊姊」都可以。"},
+  {q:"學校的王校長，要怎麼稱呼？", options:["王先生","王校長","校長王","王老闆"], a:1, exp:"姓＋職稱，例如「王校長」。"},
+  {q:"遇到不認識的長輩女性，比較禮貌的問法是？", options:["你叫什麼名字","您怎麼稱呼","你是誰","喂"], a:1, exp:"對長輩用「您怎麼稱呼？」比較禮貌。"},
+  {q:"公司老闆姓陳，可以怎麼稱呼？", options:["陳先生","陳老闆","老闆","以上都可以"], a:3, exp:"視情況都可使用。"},
+  {q:"爸爸的姊姊，要叫？", options:["阿姨","姑姑","伯母","嬸嬸"], a:1, exp:"爸爸的姊妹叫「姑姑」。"},
+  {q:"媽媽的姊姊，要叫？", options:["阿姨","姑姑","舅媽","伯母"], a:0, exp:"媽媽的姊妹叫「阿姨」。"},
+  {q:"在台灣搭計程車，可以怎麼叫司機？", options:["師傅","大哥","先生","老闆"], a:1, exp:"台灣常用「大哥」稱呼計程車司機。"},
+  {q:"公司的女職員，姓林，可以叫她？", options:["林小姐","林女士","林同學","林媽媽"], a:0, exp:"一般同事可叫「林小姐」。"},
+  {q:"學校的主任，姓陳，要怎麼叫？", options:["陳老師","陳主任","陳校長","陳先生"], a:1, exp:"姓＋職稱「陳主任」。"},
+  {q:"公司的董事長，姓王，怎麼稱呼？", options:["王老闆","王董","王先生","王校長"], a:1, exp:"董事長常被稱為「姓＋董」，例如王董。"},
+  {q:"公司總經理，姓張，怎麼稱呼？", options:["張總","張經理","張老闆","張先生"], a:0, exp:"總經理常被稱為「姓＋總」，例如張總。"},
+  {q:"律師，姓林，要怎麼稱呼？", options:["林先生","林律師","林老師","林董"], a:1, exp:"職業＋姓，例如「林律師」。"},
+  {q:"老師對教室裡的學生，可以怎麼稱呼他們？", options:["先生","小姐","同學","老闆"], a:2, exp:"在學校常用「同學」稱呼學生。"},
+  {q:"鄰居家的太太，她先生姓黃，可以叫她？", options:["黃小姐","黃太太","黃媽媽","黃阿姨"], a:1, exp:"先生的姓＋太太，是常見叫法。"},
+  {q:"想親切地稱呼朋友的媽媽，姓林，可以說？", options:["林太太","林阿姨","林媽媽","林女士"], a:2, exp:"朋友的姓＋媽媽，是親切的叫法。"},
+];
+const mcDataCN = [
+  {q:"在中国，要称呼一个年轻女生，比较常用的说法是？", options:["小姐","美女／小姐姐","姑娘","姐姐"], a:1, exp:"在中国大陆，「小姐」有特殊意思，常用「美女」或「小姐姐」。"},
+  {q:"学校的王校长，要怎么称呼？", options:["王先生","王校长","校长王","王老板"], a:1, exp:"姓＋职称，例如「王校长」。"},
+  {q:"遇到不认识的长辈女性，比较礼貌的问法是？", options:["你叫什么名字","您怎么称呼","你是谁","喂"], a:1, exp:"对长辈用「您怎么称呼？」比较礼貌。"},
+  {q:"公司老板姓陈，可以怎么称呼？", options:["陈先生","陈老板","老板","以上都可以"], a:3, exp:"视情况都可使用。"},
+  {q:"爸爸的姐姐，要叫？", options:["阿姨","姑姑","伯母","婶婶"], a:1, exp:"爸爸的姐妹叫「姑姑」。"},
+  {q:"妈妈的姐姐，要叫？", options:["阿姨","姑姑","舅妈","伯母"], a:0, exp:"妈妈的姐妹叫「阿姨」。"},
+  {q:"在中国坐出租车，可以怎么叫司机？", options:["师傅","大哥","先生","老板"], a:0, exp:"中国常用「师傅」称呼出租车司机。"},
+  {q:"公司的女职员，姓林，可以叫她？", options:["林小姐","林女士","林同学","林妈妈"], a:0, exp:"一般同事可叫「林小姐」。"},
+  {q:"学校的主任，姓陈，要怎么叫？", options:["陈老师","陈主任","陈校长","陈先生"], a:1, exp:"姓＋职称「陈主任」。"},
+  {q:"公司的董事长，姓王，怎么称呼？", options:["王老板","王董","王先生","王校长"], a:1, exp:"董事长常被称为「姓＋董」，例如王董。"},
+  {q:"公司总经理，姓张，怎么称呼？", options:["张总","张经理","张老板","张先生"], a:0, exp:"总经理常被称为「姓＋总」，例如张总。"},
+  {q:"律师，姓林，要怎么称呼？", options:["林先生","林律师","林老师","林董"], a:1, exp:"职业＋姓，例如「林律师」。"},
+  {q:"老师对教室里的学生，可以怎么称呼他们？", options:["先生","小姐","同学","老板"], a:2, exp:"在学校常用「同学」称呼学生。"},
+  {q:"邻居家的太太，她先生姓黄，可以叫她？", options:["黄小姐","黄太太","黄妈妈","黄阿姨"], a:1, exp:"先生的姓＋太太，是常见叫法。"},
+  {q:"想亲切地称呼朋友的妈妈，姓林，可以说？", options:["林太太","林阿姨","林妈妈","林女士"], a:2, exp:"朋友的姓＋妈妈，是亲切的叫法。"},
+];
+
+let mcQueue = [];
+let mcPos = 0;
+
+function renderMC(){
+  const data = region==='TW' ? mcDataTW : mcDataCN;
+  const key = 'mc_'+region;
+  const state = loadQueue(key, data.length);
+  mcQueue = state.q;
+  mcPos = state.pos;
+  renderMCQuestion();
+}
+function renderMCQuestion(){
+  const data = region==='TW' ? mcDataTW : mcDataCN;
+  const area = document.getElementById('mcArea');
+  const idx = mcQueue[mcPos];
+  const item = data[idx];
+  const ofLabel = region==='TW' ? '題' : '题';
+  let optsHtml = item.options.map((opt,i)=>
+    `<button onclick="answerMC(${i}, this)">${opt}</button>`
+  ).join('');
+  area.innerHTML = `
+    <div class="progress" style="text-align:center;margin-bottom:10px;">第 ${mcPos+1} / ${data.length} ${ofLabel}</div>
+    <div class="quiz-q">
+      <div class="qtitle">${item.q}</div>
+      <div class="options">${optsHtml}</div>
+      <div class="feedback" id="mcFeedback"></div>
+      <button id="mcNextBtn" class="reset-btn" style="display:none;" onclick="nextMC()">${region==='TW'?'下一題 ➡':'下一题 ➡'}</button>
+    </div>
+  `;
+}
+function answerMC(choice, btn){
+  const data = region==='TW' ? mcDataTW : mcDataCN;
+  const idx = mcQueue[mcPos];
+  const item = data[idx];
+  const fb = document.getElementById('mcFeedback');
+  const opts = btn.parentElement.querySelectorAll('button');
+  opts.forEach(b=>b.disabled=true);
+  if(choice === item.a){
+    btn.classList.add('correct');
+    fb.textContent = (region==='TW'?'✅ 答對了！ ':'✅ 答对了！ ') + item.exp;
+    fb.className = 'feedback ok';
+  } else {
+    btn.classList.add('wrong');
+    opts[item.a].classList.add('correct');
+    fb.textContent = (region==='TW'?'❌ 答錯了。 ':'❌ 答错了。 ') + item.exp;
+    fb.className = 'feedback no';
+  }
+  document.getElementById('mcNextBtn').style.display = 'block';
+}
+function nextMC(){
+  mcPos++;
+  saveQueuePos('mc_'+region, mcPos);
+  const data = region==='TW' ? mcDataTW : mcDataCN;
+  if(mcPos >= data.length){
+    const state = loadQueue('mc_'+region, data.length);
+    mcQueue = state.q;
+    mcPos = state.pos;
+  }
+  renderMCQuestion();
+}
+
+/* ===================== MATCHING ===================== */
+const matchDataTW = [
+  {left:"學校的校長，姓王", right:"王校長"},
+  {left:"學校的主任，姓陳", right:"陳主任"},
+  {left:"公司的經理，姓林", right:"林經理"},
+  {left:"公司的總經理，姓張", right:"張總"},
+  {left:"公司的董事長，姓王", right:"王董"},
+  {left:"律師，姓林", right:"林律師"},
+];
+const matchDataCN = [
+  {left:"学校的校长，姓王", right:"王校长"},
+  {left:"学校的主任，姓陈", right:"陈主任"},
+  {left:"公司的经理，姓林", right:"林经理"},
+  {left:"公司的总经理，姓张", right:"张总"},
+  {left:"公司的董事长，姓王", right:"王董"},
+  {left:"律师，姓林", right:"林律师"},
+];
+
+let matchSelectedLeft = null;
+let matchSelectedRight = null;
+let matchCorrectCount = 0;
+let matchTotal = 0;
+
+function initMatch(){
+  const data = region==='TW' ? matchDataTW : matchDataCN;
+  matchTotal = data.length;
+  matchCorrectCount = 0;
+  matchSelectedLeft = null;
+  matchSelectedRight = null;
+
+  const leftCol = document.getElementById('matchLeft');
+  const rightCol = document.getElementById('matchRight');
+  leftCol.innerHTML = '';
+  rightCol.innerHTML = '';
+
+  const leftItems = shuffle(data.map((d,i)=>({text:d.left, pair:i})));
+  const rightItems = shuffle(data.map((d,i)=>({text:d.right, pair:i})));
+
+  leftItems.forEach(item=>{
+    const div = document.createElement('div');
+    div.className = 'match-item';
+    div.textContent = item.text;
+    div.dataset.pair = item.pair;
+    div.onclick = ()=>selectMatch(div, 'left');
+    leftCol.appendChild(div);
+  });
+  rightItems.forEach(item=>{
+    const div = document.createElement('div');
+    div.className = 'match-item';
+    div.textContent = item.text;
+    div.dataset.pair = item.pair;
+    div.onclick = ()=>selectMatch(div, 'right');
+    rightCol.appendChild(div);
+  });
+  document.getElementById('matchStatus').textContent = `配對：0 / ${matchTotal}`;
+}
+
+function selectMatch(div, side){
+  if(div.classList.contains('matched')) return;
+  if(side==='left'){
+    if(matchSelectedLeft) matchSelectedLeft.classList.remove('selected');
+    matchSelectedLeft = div;
+    div.classList.add('selected');
+  } else {
+    if(matchSelectedRight) matchSelectedRight.classList.remove('selected');
+    matchSelectedRight = div;
+    div.classList.add('selected');
+  }
+  if(matchSelectedLeft && matchSelectedRight){
+    if(matchSelectedLeft.dataset.pair === matchSelectedRight.dataset.pair){
+      matchSelectedLeft.classList.remove('selected');
+      matchSelectedRight.classList.remove('selected');
+      matchSelectedLeft.classList.add('matched');
+      matchSelectedRight.classList.add('matched');
+      matchCorrectCount++;
+      const lbl = region==='TW' ? '配對' : '配对';
+      document.getElementById('matchStatus').textContent = `${lbl}：${matchCorrectCount} / ${matchTotal}`;
+      if(matchCorrectCount === matchTotal){
+        document.getElementById('matchStatus').textContent =
+          (region==='TW' ? '🎉 全部配對完成！' : '🎉 全部配对完成！');
+      }
+      matchSelectedLeft = null;
+      matchSelectedRight = null;
+    } else {
+      matchSelectedLeft.classList.add('wrong');
+      matchSelectedRight.classList.add('wrong');
+      setTimeout(()=>{
+        matchSelectedLeft.classList.remove('selected','wrong');
+        matchSelectedRight.classList.remove('selected','wrong');
+        matchSelectedLeft = null;
+        matchSelectedRight = null;
+      }, 600);
+    }
+  }
+}
+
+/* ===================== TABS ===================== */
+function showTab(name){
+  document.querySelectorAll('.panel').forEach(p=>p.classList.remove('active'));
+  document.querySelectorAll('.tabs button').forEach(b=>b.classList.remove('active'));
+  document.getElementById('panel-'+name).classList.add('active');
+  const idx = ['flash','tf','mc','match'].indexOf(name);
+  document.querySelectorAll('.tabs button')[idx].classList.add('active');
+}
+
+/* ===================== INIT ===================== */
+renderFlash();
+renderTF();
+renderMC();
+initMatch();
+</script>
+
+</body>
+</html>
